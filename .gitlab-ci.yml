@@ -1,0 +1,32 @@
+### 2. `.gitlab-ci.yml`
+```yaml
+stages:
+  - lint
+  - security-audit
+
+execute-tflint:
+  stage: lint
+  image:
+    name: wata727/tflint:latest
+    entrypoint: [""]
+  script:
+    - tflint --init
+    - tflint --format=compact
+
+validate-iam-policy-schema:
+  stage: security-audit
+  image: python:3.9-slim
+  script:
+    - echo "[+] Executing structural verification scan on local IAM resource JSON payloads..."
+    # Simple dynamic script validation check for unauthorized broad wildcard resource assignments
+    - |
+      python3 -c "
+      import json, sys
+      with open('iam-policy-test-fixture.json') as f:
+          data = json.load(f)
+      for stmt in data.get('Statement', []):
+          if stmt.get('Effect') == 'Allow' and stmt.get('Resource') == '*':
+              print('[-] ERROR: Global Wildcard (*) Resource declaration detected inside access policy statements.')
+              sys.exit(1)
+      print('[+] Success: Local identity policy files passed compliance parsing validation.')
+      "
